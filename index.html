@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Algebra de Baldor - Defensa Épica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Roboto:wght@400;700&display=swap');
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+            font-family: 'Roboto', sans-serif; background-color: #000; user-select: none;
+        }
+
+        #game-container { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; }
+
+        #main-menu, #transition-screen, #end-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 100; color: white; text-align: center;
+        }
+
+        #main-menu { background: linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.8)), #1a0f0a; }
+        #transition-screen { background-color: rgba(0,0,0,0.9); display: none; z-index: 150; }
+
+        .title-baldor {
+            font-family: 'Cinzel', serif; font-size: 4rem; color: #FFD700;
+            text-shadow: 2px 2px 4px #000; margin-bottom: 0.5rem;
+        }
+
+        .menu-btn {
+            background-color: #8B4513; color: white; border: 2px solid #D2691E;
+            padding: 15px 40px; font-size: 1.5rem; border-radius: 8px;
+            cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+            margin: 10px; font-family: 'Cinzel', serif;
+        }
+        .menu-btn:hover { background-color: #A0522D; transform: scale(1.05); }
+
+        #game-canvas { flex-grow: 1; display: none; cursor: crosshair; }
+
+        #ui-layer {
+            position: absolute; bottom: 0; left: 0; width: 100%; padding: 15px 20px;
+            background: rgba(20, 20, 20, 0.85); border-top: 4px solid #8B4513;
+            display: none; justify-content: space-between; align-items: center;
+            box-shadow: 0 -4px 15px rgba(0,0,0,0.5); z-index: 10; color: white;
+        }
+
+        .controls-wrapper { display: flex; gap: 30px; align-items: center; }
+        .control-group { display: flex; flex-direction: column; align-items: center; width: 200px; }
+        .control-label { font-weight: bold; color: #FFD700; margin-bottom: 5px; font-size: 1.1rem; }
+        input[type=range] { width: 100%; margin-bottom: 5px; accent-color: #FFD700; }
+
+        .action-buttons { display: flex; gap: 15px; }
+
+        .action-btn {
+            position: relative; color: white; padding: 15px 30px; font-size: 1.2rem;
+            font-weight: bold; border-radius: 10px; cursor: pointer; text-transform: uppercase;
+            overflow: hidden; border: 2px solid transparent; transition: transform 0.1s;
+        }
+        .action-btn:active { transform: translateY(4px); }
+        .action-btn.disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        #fire-btn { background-color: #dc2626; border-color: #991b1b; }
+        #fire-cooldown-fill {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 0%;
+            background: rgba(0,0,0,0.5); transition: height 0.1s linear;
+        }
+
+        #special-btn { background-color: #ea580c; border-color: #c2410c; display: flex; flex-direction: column; align-items: center;}
+        #special-btn .subtext { font-size: 0.7rem; font-weight: normal; margin-top: 2px; }
+        #special-progress {
+            position: absolute; bottom: 0; left: 0; width: 0%; height: 5px; background: #FFD700; transition: width 0.3s;
+        }
+
+        #top-hud {
+            position: absolute; top: 0; left: 0; width: 100%; padding: 15px 30px;
+            display: none; justify-content: space-between; pointer-events: none; z-index: 10;
+        }
+        .hud-panel {
+            background: rgba(0,0,0,0.7); padding: 15px 25px; border-radius: 8px;
+            font-weight: bold; border: 2px solid #555; color: white; text-shadow: 1px 1px 2px black;
+        }
+        
+        .timer-display { font-family: 'Cinzel', serif; font-size: 2rem; color: #fbbf24; text-align: center; }
+        #wall-hp-fill { height: 15px; background: linear-gradient(90deg, #dc2626, #ef4444); width: 100%; transition: width 0.2s; }
+        .hp-bar-bg { width: 200px; height: 15px; background: #333; border-radius: 10px; margin-top: 5px; border: 1px solid #000; overflow: hidden;}
+
+        #end-screen { background-color: rgba(0,0,0,0.85); display: none; z-index: 200; }
+        #end-message { font-size: 4rem; font-family: 'Cinzel', serif; margin-bottom: 10px; }
+        
+        #sandstorm-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(180, 83, 9, 0.4); pointer-events: none; display: none; z-index: 5;
+            animation: stormMove 0.5s infinite linear;
+        }
+        @keyframes stormMove {
+            0% { transform: translateX(0); opacity: 0.8; }
+            50% { opacity: 1; }
+            100% { transform: translateX(-100px); opacity: 0.8; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="main-menu">
+            <h1 class="title-baldor">Algebra de Baldor - El Juego</h1>
+            <p class="mb-6 max-w-2xl text-lg opacity-90">
+                5 Días de Asedio. Resiste 2 minutos por nivel.<br>
+                Cuidado con el viento y los nuevos carruajes enemigos.<br>
+                Elimina a 20 enemigos para liberar el METEORITO.
+            </p>
+            <button class="menu-btn" onclick="startGame()">¡A LAS ARMAS!</button>
+        </div>
+
+        <div id="transition-screen">
+            <h1 class="title-baldor" id="transition-title">NIVEL SUPERADO</h1>
+            <p class="text-xl mb-4" id="transition-desc">Prepárate para el siguiente asalto...</p>
+            <p class="text-3xl text-yellow-500" id="transition-countdown">3</p>
+        </div>
+
+        <div id="sandstorm-overlay"></div>
+        <canvas id="game-canvas"></canvas>
+
+        <div id="top-hud">
+            <div class="hud-panel border-l-4 border-l-blue-500">
+                <div>MURALLA ALIADA</div>
+                <div class="hp-bar-bg"><div id="wall-hp-fill"></div></div>
+            </div>
+            <div class="hud-panel border-t-4 border-t-yellow-500 text-center">
+                <div id="level-name" class="text-sm text-gray-300">DÍA 1: MEDIODÍA</div>
+                <div class="timer-display" id="timer-val">2:00</div>
+            </div>
+            <div class="hud-panel border-r-4 border-r-red-500 text-right">
+                <div class="text-xl text-yellow-400">BAJAS: <span id="score-val">0</span></div>
+            </div>
+        </div>
+
+        <div id="end-screen">
+            <div id="end-message" class="text-red-600">LA MURALLA HA CAÍDO</div>
+            <div class="text-xl mb-6">Total Bajas Enemigas: <span id="final-score">0</span></div>
+            <button class="menu-btn" onclick="returnToMenu()">Volver al Inicio</button>
+        </div>
+
+        <div id="ui-layer">
+            <div class="controls-wrapper">
+                <div class="control-group">
+                    <span class="control-label">Ángulo: <span id="angle-val">45</span>°</span>
+                    <input type="range" id="angle-input" min="5" max="85" value="45" step="1">
+                    <span class="text-xs text-gray-400 mt-1">Flechas Arriba/Abajo</span>
+                </div>
+                <div class="control-group">
+                    <span class="control-label">Potencia: <span id="power-val">120</span></span>
+                    <input type="range" id="power-input" min="30" max="250" value="120" step="1">
+                    <span class="text-xs text-gray-400 mt-1">Flechas Izq/Der</span>
+                </div>
+            </div>
+            <div class="action-buttons">
+                <button class="action-btn disabled" id="special-btn" onclick="fireSpecialProjectile()">
+                    METEORITO (F)
+                    <span class="subtext" id="special-text">0 / 20 BAJAS</span>
+                    <div id="special-progress"></div>
+                </button>
+                <button class="action-btn" id="fire-btn" onclick="firePlayerProjectile('boulder')">
+                    ¡FUEGO! (ESPACIO)
+                    <div id="fire-cooldown-fill"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Nivel 5 ahora tiene viento extremo (150) para afectar visiblemente los proyectiles
+        const LEVEL_DATA = [
+            { id: 1, name: "DÍA 1: MEDIODÍA", sky: ['#4facfe', '#00f2fe', '#e6c280'], wind: 0, enemyMix: ['infantry'], spawnRate: 2.5, enemyHpMult: 1.0, ratio: 2 },
+            { id: 2, name: "DÍA 2: ATARDECER", sky: ['#ff7e5f', '#feb47b', '#d97706'], wind: 0, enemyMix: ['infantry', 'archer'], spawnRate: 2.0, enemyHpMult: 1.2, ratio: 3 },
+            { id: 3, name: "DÍA 3: NOCHE", sky: ['#0f2027', '#203a43', '#1e293b'], wind: 0, enemyMix: ['infantry', 'archer', 'chariot'], spawnRate: 1.5, enemyHpMult: 1.5, ratio: 4 },
+            { id: 4, name: "DÍA 4: AMANECER", sky: ['#8e2de2', '#4a00e0', '#94a3b8'], wind: 10, enemyMix: ['infantry', 'archer', 'chariot', 'siege'], spawnRate: 1.2, enemyHpMult: 1.8, ratio: 5 },
+            { id: 5, name: "DÍA 5: TORMENTA DE ARENA", sky: ['#c29b57', '#b45309', '#92400e'], wind: 150, enemyMix: ['infantry', 'archer', 'chariot', 'siege', 'siege'], spawnRate: 1.0, enemyHpMult: 2.2, ratio: 6 }
+        ];
+
+        const state = {
+            gameStatus: 'menu',
+            lastTime: 0,
+            gravity: 9.8 * 6, 
+            groundY: 0,
+            levelIdx: 0,
+            timeLeft: 120,
+            timerAcc: 0,
+            wind: 0,
+            wall: { x: 0, width: 150, hp: 2500, maxHp: 2500 },
+            catapult: { x: 80, y: 0, angle: 45, power: 120, cooldown: 0, maxCooldown: 1.5 },
+            specialCharge: 0,
+            specialMax: 20,
+            projectiles: [],
+            troops: [],
+            particles: [],
+            fireZones: [], // Zonas de suelo quemado
+            score: 0,
+            spawnTimer: 0,
+            allySpawnTimer: 0
+        };
+
+        const ui = {
+            menu: document.getElementById('main-menu'), transition: document.getElementById('transition-screen'),
+            canvas: document.getElementById('game-canvas'), hud: document.getElementById('top-hud'),
+            uiLayer: document.getElementById('ui-layer'), endScreen: document.getElementById('end-screen'),
+            sandstorm: document.getElementById('sandstorm-overlay'),
+            angleIn: document.getElementById('angle-input'), powerIn: document.getElementById('power-input'),
+            angleVal: document.getElementById('angle-val'), powerVal: document.getElementById('power-val'),
+            wallHpFill: document.getElementById('wall-hp-fill'), scoreVal: document.getElementById('score-val'),
+            timerVal: document.getElementById('timer-val'), levelName: document.getElementById('level-name'),
+            endMessage: document.getElementById('end-message'), finalScore: document.getElementById('final-score'),
+            fireBtn: document.getElementById('fire-btn'), cdFill: document.getElementById('fire-cooldown-fill'),
+            specialBtn: document.getElementById('special-btn'), specialProg: document.getElementById('special-progress'),
+            specialText: document.getElementById('special-text')
+        };
+
+        ui.angleIn.addEventListener('input', (e) => { state.catapult.angle = parseFloat(e.target.value); ui.angleVal.innerText = state.catapult.angle; });
+        ui.powerIn.addEventListener('input', (e) => { state.catapult.power = parseFloat(e.target.value); ui.powerVal.innerText = state.catapult.power; });
+
+        window.addEventListener('keydown', (e) => {
+            if (state.gameStatus !== 'playing') return;
+            switch(e.code) {
+                case 'Space': firePlayerProjectile('boulder'); e.preventDefault(); break;
+                case 'KeyF': fireSpecialProjectile(); e.preventDefault(); break;
+                case 'ArrowUp': ui.angleIn.value = Math.min(85, parseInt(ui.angleIn.value) + 2); ui.angleIn.dispatchEvent(new Event('input')); e.preventDefault(); break;
+                case 'ArrowDown': ui.angleIn.value = Math.max(5, parseInt(ui.angleIn.value) - 2); ui.angleIn.dispatchEvent(new Event('input')); e.preventDefault(); break;
+                case 'ArrowRight': ui.powerIn.value = Math.min(250, parseInt(ui.powerIn.value) + 5); ui.powerIn.dispatchEvent(new Event('input')); e.preventDefault(); break;
+                case 'ArrowLeft': ui.powerIn.value = Math.max(30, parseInt(ui.powerIn.value) - 5); ui.powerIn.dispatchEvent(new Event('input')); e.preventDefault(); break;
+            }
+        });
+
+        function resize() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            state.groundY = canvas.height - (canvas.height * 0.2); 
+            state.catapult.y = state.groundY - 300; 
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function startGame() {
+            ui.menu.style.display = 'none'; ui.endScreen.style.display = 'none'; ui.transition.style.display = 'none';
+            ui.canvas.style.display = 'block'; ui.hud.style.display = 'flex'; ui.uiLayer.style.display = 'flex';
+            
+            state.wall.hp = state.wall.maxHp;
+            state.score = 0; state.levelIdx = 0; state.specialCharge = 0;
+            state.catapult.cooldown = 0;
+            updateSpecialUI();
+            loadLevel(state.levelIdx);
+            
+            state.gameStatus = 'playing';
+            state.lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function loadLevel(idx) {
+            const config = LEVEL_DATA[idx];
+            state.timeLeft = 120; state.timerAcc = 0; state.wind = config.wind;
+            state.projectiles = []; state.troops = []; state.particles = []; state.fireZones = [];
+            state.spawnTimer = 0; state.allySpawnTimer = 0;
+            
+            ui.levelName.innerText = config.name;
+            ui.sandstorm.style.display = (idx === 4) ? 'block' : 'none'; 
+            
+            let initialAllies = 6;
+            for(let i=0; i < initialAllies; i++) state.troops.push(new Troop(true, i % 3 === 0 ? 'archer' : 'infantry'));
+            
+            let initialEnemies = initialAllies * config.ratio;
+            for(let i=0; i < initialEnemies; i++) state.troops.push(new Troop(false, config.enemyMix[Math.floor(Math.random() * config.enemyMix.length)]));
+            
+            updateHUD();
+        }
+
+        function triggerLevelTransition() {
+            state.gameStatus = 'transition'; state.levelIdx++;
+            if (state.levelIdx >= LEVEL_DATA.length) { endGame(true); return; }
+
+            ui.transition.style.display = 'flex';
+            document.getElementById('transition-title').innerText = "DÍA SUPERADO";
+            document.getElementById('transition-desc').innerText = `Sobreviviste. Prepárate para: ${LEVEL_DATA[state.levelIdx].name}`;
+            
+            let count = 3; document.getElementById('transition-countdown').innerText = count;
+            
+            let interval = setInterval(() => {
+                count--;
+                if (count > 0) document.getElementById('transition-countdown').innerText = count;
+                else {
+                    clearInterval(interval); ui.transition.style.display = 'none';
+                    loadLevel(state.levelIdx); state.gameStatus = 'playing';
+                    state.lastTime = performance.now(); requestAnimationFrame(gameLoop); 
+                }
+            }, 1000);
+        }
+
+        function returnToMenu() {
+            ui.endScreen.style.display = 'none'; ui.canvas.style.display = 'none';
+            ui.hud.style.display = 'none'; ui.uiLayer.style.display = 'none';
+            ui.menu.style.display = 'flex'; state.gameStatus = 'menu';
+        }
+
+        function endGame(victory = false) {
+            state.gameStatus = victory ? 'victory' : 'gameover';
+            ui.finalScore.innerText = state.score;
+            ui.endMessage.innerText = victory ? "¡HAS DEFENDIDO EL DESIERTO!" : "LA MURALLA HA CAÍDO";
+            ui.endMessage.style.color = victory ? "#FFD700" : "#dc2626";
+            
+            setTimeout(() => {
+                ui.endScreen.style.display = 'flex';
+                ui.uiLayer.style.display = 'none'; ui.hud.style.display = 'none';
+            }, 1000);
+        }
+
+        function updateHUD() {
+            const hpPercent = Math.max(0, (state.wall.hp / state.wall.maxHp) * 100);
+            ui.wallHpFill.style.width = hpPercent + '%';
+            ui.wallHpFill.style.background = hpPercent < 30 ? '#7f1d1d' : 'linear-gradient(90deg, #dc2626, #ef4444)';
+            ui.scoreVal.innerText = state.score;
+            
+            let mins = Math.floor(state.timeLeft / 60);
+            let secs = state.timeLeft % 60;
+            ui.timerVal.innerText = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            if (state.timeLeft <= 10) ui.timerVal.style.color = '#ef4444';
+            else ui.timerVal.style.color = '#fbbf24';
+        }
+
+        function addKill() {
+            state.score++;
+            if (state.specialCharge < state.specialMax) {
+                state.specialCharge++;
+                updateSpecialUI();
+            }
+            updateHUD();
+        }
+
+        function updateSpecialUI() {
+            let percent = (state.specialCharge / state.specialMax) * 100;
+            ui.specialProg.style.width = percent + '%';
+            if (state.specialCharge >= state.specialMax) {
+                ui.specialBtn.classList.remove('disabled');
+                ui.specialText.innerText = "¡LISTO!";
+                ui.specialText.style.color = "#FFD700";
+            } else {
+                ui.specialBtn.classList.add('disabled');
+                ui.specialText.innerText = `${state.specialCharge} / ${state.specialMax} BAJAS`;
+                ui.specialText.style.color = "white";
+            }
+        }
+
+        class Troop {
+            constructor(isAlly, type) {
+                this.isAlly = isAlly;
+                this.type = type; // 'infantry', 'archer', 'siege', 'chariot'
+                const conf = LEVEL_DATA[state.levelIdx] || LEVEL_DATA[0];
+
+                this.zOffset = (Math.random() - 0.5) * 80; 
+                this.y = state.groundY + this.zOffset;
+                
+                if (isAlly) this.x = state.wall.width + 20 + Math.random() * 80;
+                else this.x = canvas.width + Math.random() * 200;
+
+                let baseHp, baseSpeed, baseDmg, baseRange, baseCooldown;
+                if (type === 'infantry') {
+                    baseHp = isAlly ? 50 : 35; baseSpeed = Math.random() * 15 + 25;
+                    baseDmg = isAlly ? 8 : 5; baseRange = 30; baseCooldown = 1.0;
+                } else if (type === 'archer') {
+                    baseHp = 25; baseSpeed = Math.random() * 10 + 20;
+                    baseDmg = 5; baseRange = 350; baseCooldown = 2.5;
+                } else if (type === 'siege') {
+                    baseHp = 120; baseSpeed = 15;
+                    baseDmg = 100; baseRange = 800; baseCooldown = 6.0;
+                } else if (type === 'chariot') { // Vehículo rápido que dispara
+                    baseHp = 70; baseSpeed = Math.random() * 20 + 50; 
+                    baseDmg = 10; baseRange = 400; baseCooldown = 1.5;
+                }
+
+                this.hp = baseHp * (isAlly ? 1 : conf.enemyHpMult);
+                this.maxHp = this.hp;
+                this.speed = baseSpeed * (isAlly ? 1 : -1);
+                this.damage = baseDmg;
+                this.attackRange = baseRange;
+                this.maxCooldown = baseCooldown;
+                this.attackCooldown = Math.random(); 
+                
+                this.state = 'moving'; 
+                this.animTimer = Math.random() * Math.PI;
+                this.deadTimer = 5.0; 
+            }
+
+            update(dt, enemies) {
+                if (this.state === 'dead') {
+                    this.deadTimer -= dt; return;
+                }
+                
+                if (this.hp <= 0) {
+                    this.state = 'dead';
+                    if (!this.isAlly) addKill();
+                    return;
+                }
+
+                this.animTimer += dt * (this.type === 'chariot' ? 12 : 8);
+                if (this.attackCooldown > 0) this.attackCooldown -= dt;
+
+                let targetFound = false;
+
+                // Vehículo Chariot: Se mueve y dispara a la vez
+                if (this.type === 'chariot') {
+                    this.state = 'moving';
+                    this.x += this.speed * dt;
+                    
+                    // Dispara a tropas en rango mientras se mueve
+                    if (this.attackCooldown <= 0) {
+                        let nearest = null; let minDist = this.attackRange;
+                        for(let e of enemies) {
+                            let d = Math.abs(this.x - e.x);
+                            if(d < minDist && e.hp > 0 && e.state !== 'dead') { minDist = d; nearest = e; }
+                        }
+                        if (nearest || (this.x - state.wall.width < this.attackRange)) {
+                            let targetX = nearest ? nearest.x : state.wall.width;
+                            fireEnemyProjectile(this.x, this.y - 30, this.isAlly ? 1 : -1, 'arrow', this.damage, targetX);
+                            this.attackCooldown = this.maxCooldown;
+                        }
+                    }
+                    
+                    // Frena si topa pared
+                    if (!this.isAlly && this.x <= state.wall.width + 30) this.speed = 0;
+                    return; // Fin update chariot
+                }
+
+                // Asedio Enemigo (Catapulta): Calcular tiro parabólico exacto
+                if (!this.isAlly && this.type === 'siege' && (this.x - state.wall.width) < this.attackRange) {
+                    targetFound = true;
+                    this.state = 'fighting';
+                    if (this.attackCooldown <= 0) {
+                        fireSiegeProjectile(this);
+                        this.attackCooldown = this.maxCooldown;
+                    }
+                } 
+                // Arqueros
+                else if (!this.isAlly && this.type === 'archer' && (this.x - state.wall.width) < this.attackRange && enemies.length === 0) {
+                     targetFound = true; this.state = 'fighting';
+                     if (this.attackCooldown <= 0) {
+                         fireEnemyProjectile(this.x, this.y - 15, -1, 'arrow', this.damage, state.wall.width);
+                         this.attackCooldown = this.maxCooldown;
+                     }
+                }
+                else {
+                    for (let i = 0; i < enemies.length; i++) {
+                        let enemy = enemies[i];
+                        if (enemy.hp <= 0 || enemy.state === 'dead') continue;
+
+                        let distX = Math.abs(this.x - enemy.x);
+                        if (distX < this.attackRange) {
+                            targetFound = true; this.state = 'fighting';
+                            
+                            if (this.attackCooldown <= 0) {
+                                if (this.type === 'infantry') {
+                                    enemy.hp -= this.damage;
+                                    createParticles(enemy.x, enemy.y - 10, 3, '#dc2626');
+                                } else if (this.type === 'archer') {
+                                    fireEnemyProjectile(this.x, this.y - 15, this.isAlly ? 1 : -1, 'arrow', this.damage, enemy.x);
+                                }
+                                this.attackCooldown = this.maxCooldown;
+                            }
+                            break;
+                        }
+                        
+                        if (this.type !== 'siege' && distX < 15 && Math.abs(this.zOffset - enemy.zOffset) < 20) {
+                            targetFound = true; 
+                        }
+                    }
+                }
+
+                // Infantería enemiga golpeando muralla
+                if (!this.isAlly && this.type === 'infantry' && this.x <= state.wall.width + 15) {
+                    targetFound = true; this.state = 'fighting';
+                    if (this.attackCooldown <= 0) {
+                        state.wall.hp -= this.damage * 2;
+                        this.attackCooldown = this.maxCooldown;
+                        createParticles(state.wall.width, this.y - 10, 5, '#888');
+                        updateHUD();
+                        if (state.wall.hp <= 0) endGame(false);
+                    }
+                }
+
+                if (!targetFound) {
+                    this.state = 'moving';
+                    this.x += this.speed * dt;
+                }
+            }
+
+            draw(ctx) {
+                if (this.deadTimer <= 0) return;
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                if (this.state === 'dead') {
+                    ctx.globalAlpha = Math.max(0, this.deadTimer / 5.0);
+                    ctx.translate(0, 5);
+                    ctx.rotate(Math.PI / 2 * (this.isAlly ? -1 : 1));
+                } else {
+                    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                    ctx.beginPath(); ctx.ellipse(0, 0, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+                }
+
+                let yBounce = this.state === 'moving' ? Math.sin(this.animTimer) * 3 : 0;
+                let attackPhase = (this.maxCooldown - this.attackCooldown) / this.maxCooldown; 
+                ctx.translate(0, -15 + yBounce);
+
+                if (this.type === 'siege') {
+                    // Catapulta Enemiga
+                    ctx.scale(0.9, 0.9);
+                    ctx.fillStyle = '#451a03'; ctx.fillRect(-20, -10, 40, 15);
+                    ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.arc(-15, 5, 8, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(15, 5, 8, 0, Math.PI*2); ctx.fill();
+                    ctx.save();
+                    let armAngle = this.attackCooldown > (this.maxCooldown - 0.5) ? -Math.PI/4 : Math.PI/6;
+                    ctx.rotate(armAngle);
+                    ctx.fillStyle = '#78350f'; ctx.fillRect(-5, -5, 30, 6);
+                    ctx.beginPath(); ctx.arc(25, -2, 8, 0, Math.PI*2); ctx.fill();
+                    ctx.restore();
+                } else if (this.type === 'chariot') {
+                    // Caballo y Carruaje
+                    ctx.scale(0.8, 0.8);
+                    ctx.translate(0, 10);
+                    // Caballo (Al frente, osea lado izquierdo si es enemigo)
+                    let dir = this.isAlly ? 1 : -1;
+                    ctx.fillStyle = '#5c4033'; 
+                    ctx.fillRect(dir * 20, -10, dir * 25, 12); // Cuerpo caballo
+                    ctx.fillRect(dir * 35, -25, dir * 10, 15); // Cuello caballo
+                    // Patas caballo animadas
+                    ctx.fillStyle = '#3e2723';
+                    ctx.fillRect(dir * 22, 2, 4, 10 + yBounce); ctx.fillRect(dir * 40, 2, 4, 10 - yBounce);
+
+                    // Carruaje
+                    ctx.fillStyle = '#d4af37';
+                    ctx.fillRect(-15, -15, 25, 20); // Caja
+                    ctx.fillStyle = '#292524'; // Rueda
+                    ctx.beginPath(); ctx.arc(0, 5, 12, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.arc(0, 5, 4, 0, Math.PI*2); ctx.fill(); // Eje
+                    
+                    // Arquero dentro
+                    ctx.fillStyle = '#b91c1c'; ctx.fillRect(-5, -28, 10, 15); // Cuerpo
+                    ctx.fillStyle = '#fcd34d'; ctx.beginPath(); ctx.arc(0, -32, 6, 0, Math.PI*2); ctx.fill(); // Cabeza
+                    // Arco apuntando
+                    ctx.strokeStyle = '#4a2311'; ctx.lineWidth=2; 
+                    ctx.beginPath(); ctx.arc(dir * -10, -20, 10, -Math.PI/2, Math.PI/2, this.isAlly); ctx.stroke();
+                } else {
+                    // Infantería / Arqueros Humanos
+                    let armRotation = 0;
+                    if (this.state === 'fighting' && this.attackCooldown > (this.maxCooldown - 0.3)) {
+                        armRotation = this.isAlly ? -Math.PI/3 : Math.PI/3; 
+                    }
+
+                    if (this.isAlly) {
+                        ctx.save();
+                        ctx.translate(0, -5); ctx.rotate(armRotation);
+                        if (this.type === 'infantry') {
+                            ctx.fillStyle = '#cbd5e1'; ctx.fillRect(5, 2, 14, 2);
+                        } else {
+                            ctx.strokeStyle = '#8B4513'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(10, 0, 8, -Math.PI/2, Math.PI/2); ctx.stroke();
+                        }
+                        ctx.restore();
+                        ctx.fillStyle = '#b91c1c'; ctx.fillRect(-6, -5, 12, 15);
+                        if (this.type === 'infantry') {
+                            ctx.fillStyle = '#991b1b'; ctx.fillRect(2, -8, 6, 20);
+                            ctx.fillStyle = '#fbbf24'; ctx.fillRect(4, -5, 2, 14);
+                        }
+                        ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(0, -10, 6, 0, Math.PI, true); ctx.fill();
+                        if (this.type === 'infantry') { ctx.fillStyle = '#dc2626'; ctx.fillRect(-2, -15, 4, 5); } 
+                    } else {
+                        ctx.save();
+                        ctx.translate(0, -5); ctx.rotate(armRotation);
+                        if (this.type === 'infantry') {
+                            ctx.fillStyle = '#94a3b8'; ctx.fillRect(-15, -2, 12, 3);
+                        } else {
+                            ctx.strokeStyle = '#4a2311'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(-10, 0, 8, Math.PI/2, Math.PI*1.5); ctx.stroke();
+                        }
+                        ctx.restore();
+                        ctx.fillStyle = '#78350f'; ctx.fillRect(-6, -5, 12, 15);
+                        if (this.type === 'infantry') {
+                            ctx.fillStyle = '#8B4513'; ctx.beginPath(); ctx.arc(-4, 0, 8, 0, Math.PI*2); ctx.fill();
+                            ctx.strokeStyle = '#4a2311'; ctx.lineWidth = 1; ctx.stroke();
+                        }
+                        ctx.fillStyle = '#d97706'; ctx.fillRect(-6, -14, 12, 10);
+                        ctx.fillStyle = '#fcd34d'; ctx.fillRect(-4, -12, 8, 6);
+                    }
+                }
+                ctx.restore();
+            }
+        }
+
+        function firePlayerProjectile(type) {
+            if (state.gameStatus !== 'playing') return;
+            if (type === 'boulder' && state.catapult.cooldown > 0) return;
+
+            const angleRad = state.catapult.angle * (Math.PI / 180);
+            const speed = state.catapult.power * 2; 
+            
+            state.projectiles.push({
+                type: type,
+                x: state.catapult.x, y: state.catapult.y - 40,
+                vx: speed * Math.cos(angleRad), vy: -speed * Math.sin(angleRad),
+                radius: type === 'fireball' ? 20 : 12, 
+                damage: type === 'fireball' ? 500 : 200, 
+                rotation: 0, isAlly: true
+            });
+
+            if (type === 'boulder') {
+                state.catapult.cooldown = state.catapult.maxCooldown; 
+                createParticles(state.catapult.x + 20, state.catapult.y - 40, 10, '#d6d3d1');
+                ui.fireBtn.classList.add('disabled');
+            }
+        }
+
+        function fireSpecialProjectile() {
+            if (state.specialCharge >= state.specialMax) {
+                firePlayerProjectile('fireball');
+                state.specialCharge = 0;
+                updateSpecialUI();
+            }
+        }
+
+        // Fix de disparo para Asedio Enemigo - Cálculo balístico hacia la muralla
+        function fireSiegeProjectile(troop) {
+            let startX = troop.x; let startY = troop.y - 20;
+            let targetX = state.wall.width + 20; let targetY = state.groundY - 150; // Apunta a la mitad superior de la pared
+            
+            let timeOfFlight = 2.5; // Tiempo fijo para que el arco se vea bien
+            
+            // Fórmula: x_final = x_inicial + vx * t - 0.5 * wind * t^2
+            // Despejando vx: vx = (x_final - x_inicial + 0.5 * wind * t^2) / t
+            let vx = (targetX - startX + (0.5 * state.wind * timeOfFlight * timeOfFlight)) / timeOfFlight;
+            
+            // Fórmula: y_final = y_inicial + vy * t + 0.5 * gravity * t^2
+            // Despejando vy:
+            let vy = (targetY - startY - (0.5 * state.gravity * timeOfFlight * timeOfFlight)) / timeOfFlight;
+
+            state.projectiles.push({
+                type: 'boulder', x: startX, y: startY,
+                vx: vx, vy: vy, radius: 10, damage: troop.damage, rotation: 0, isAlly: false
+            });
+        }
+
+        function fireEnemyProjectile(x, y, dir, type, dmg, targetX = null) {
+            let dist = targetX ? Math.abs(x - targetX) : 300;
+            let t = 1.2; 
+            // Para flechas también compensamos viento parcialmente
+            let vx = dir * ((dist + (0.5 * state.wind * t * t)) / t);
+            let vy = - (0.5 * state.gravity * t); 
+            
+            state.projectiles.push({
+                type: type, x: x, y: y, vx: vx, vy: vy, radius: 3, damage: dmg, rotation: 0, isAlly: false
+            });
+        }
+
+        function createParticles(x, y, count, color, speedScale = 1) {
+            for(let i=0; i<count; i++) {
+                state.particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * 100 * speedScale, vy: (Math.random() - 1.0) * 100 * speedScale,
+                    life: 1.0, color: color, size: Math.random() * 4 + 2
+                });
+            }
+        }
+
+        function handleExplosion(x, y, damage, isAllyProj, type, radius = 80) {
+            if (type === 'fireball') {
+                createParticles(x, y, 60, '#ea580c', 4);
+                createParticles(x, y, 40, '#fef08a', 2);
+                // Crear Zona de Fuego
+                state.fireZones.push({ x: x, y: state.groundY, radius: 120, duration: 3.0 });
+                shakeScreen(20);
+            } else if (radius > 20) { // Roca normal
+                createParticles(x, y, 40, '#f59e0b', 3);
+                createParticles(x, y, 30, '#44403c', 2);
+                if (isAllyProj) shakeScreen(10);
+            } else { // Flecha
+                createParticles(x, y, 10, '#a8a29e', 1);
+            }
+
+            // Impacto inmediato
+            state.troops.forEach(t => {
+                if (t.state === 'dead') return;
+                let dist = Math.sqrt(Math.pow(t.x - x, 2) + Math.pow(t.y - y, 2));
+                if (dist < radius) {
+                    let dmgDealt = damage * (1 - (dist / radius));
+                    t.hp -= dmgDealt;
+                    
+                    if (radius > 20) {
+                        t.x += ((t.x - x) / dist) * (dmgDealt * 0.5); // Knockback
+                        t.state = 'moving'; 
+                    }
+                }
+            });
+
+            if (!isAllyProj && Math.abs(x - state.wall.width) < radius) {
+                state.wall.hp -= damage; updateHUD();
+                if (state.wall.hp <= 0) endGame(false);
+            }
+        }
+
+        function shakeScreen(amount) {
+            let shake = amount;
+            let shakeInt = setInterval(() => {
+                document.body.style.transform = `translate(${(Math.random()-0.5)*shake}px, ${(Math.random()-0.5)*shake}px)`;
+                shake *= 0.8;
+                if(shake < 1) { clearInterval(shakeInt); document.body.style.transform = 'none'; }
+            }, 30);
+        }
+
+        function updatePhysics(dt) {
+            // Player Cooldown UI
+            if (state.catapult.cooldown > 0) {
+                state.catapult.cooldown -= dt;
+                let fill = (state.catapult.cooldown / state.catapult.maxCooldown) * 100;
+                ui.cdFill.style.height = `${fill}%`;
+                if (state.catapult.cooldown <= 0) ui.fireBtn.classList.remove('disabled');
+            }
+
+            state.timerAcc += dt;
+            if (state.timerAcc >= 1.0) {
+                state.timerAcc = 0; state.timeLeft--; updateHUD();
+                if (state.timeLeft <= 0) { triggerLevelTransition(); return; }
+            }
+
+            const aliveAllies = state.troops.filter(t => t.isAlly && t.hp > 0 && t.state !== 'dead');
+            const aliveEnemies = state.troops.filter(t => !t.isAlly && t.hp > 0 && t.state !== 'dead');
+
+            // Spawners
+            state.spawnTimer += dt; state.allySpawnTimer += dt;
+            const conf = LEVEL_DATA[state.levelIdx];
+            
+            if (state.spawnTimer > conf.spawnRate) {
+                state.spawnTimer = 0;
+                let count = Math.floor(Math.random() * 2) + 1 + Math.floor(state.levelIdx / 2);
+                for(let i=0; i<count; i++) {
+                    state.troops.push(new Troop(false, conf.enemyMix[Math.floor(Math.random() * conf.enemyMix.length)]));
+                }
+            }
+
+            if (state.allySpawnTimer > 1.5) { 
+                state.allySpawnTimer = 0;
+                const desiredAllies = Math.ceil(aliveEnemies.length / conf.ratio);
+                if (aliveAllies.length < desiredAllies && aliveAllies.length < 25) {
+                    state.troops.push(new Troop(true, Math.random() > 0.7 ? 'archer' : 'infantry'));
+                }
+            }
+
+            // Fire Zones Logic
+            for (let i = state.fireZones.length - 1; i >= 0; i--) {
+                let fz = state.fireZones[i];
+                fz.duration -= dt;
+                if (fz.duration <= 0) { state.fireZones.splice(i, 1); continue; }
+                
+                // Generar partículas de fuego constantemente
+                if (Math.random() < 0.5) createParticles(fz.x + (Math.random()-0.5)*fz.radius, fz.y, 2, '#ea580c', 2);
+                
+                // Daño continuo a enemigos dentro
+                aliveEnemies.forEach(e => {
+                    if (Math.abs(e.x - fz.x) < fz.radius) {
+                        e.hp -= 150 * dt; // Gran daño
+                        createParticles(e.x, e.y - 10, 1, '#ef4444');
+                    }
+                });
+            }
+
+            // Tropas update
+            for (let i = state.troops.length - 1; i >= 0; i--) {
+                let t = state.troops[i];
+                if (t.state === 'dead' && t.deadTimer <= 0) { state.troops.splice(i, 1); continue; }
+                t.update(dt, t.isAlly ? aliveEnemies : aliveAllies);
+            }
+
+            // Proyectiles update
+            for (let i = state.projectiles.length - 1; i >= 0; i--) {
+                let p = state.projectiles[i];
+                
+                p.vy += state.gravity * dt;
+                // Efecto de viento (Viento fuerte empuja a la izquierda)
+                p.vx -= state.wind * dt; 
+
+                p.x += p.vx * dt; p.y += p.vy * dt;
+                
+                if (p.type === 'boulder' || p.type === 'fireball') {
+                    p.rotation += (p.vx * dt) / p.radius;
+                    if (p.type === 'fireball') createParticles(p.x, p.y, 2, '#fb923c', 0.5);
+                } else {
+                    p.rotation = Math.atan2(p.vy, p.vx); 
+                }
+
+                let hitGround = p.y >= state.groundY + 10;
+                let hitWall = p.x <= state.wall.width && p.y > state.groundY - 300;
+
+                if (hitGround || hitWall) {
+                    let hitX = hitWall ? state.wall.width : p.x;
+                    let rad = (p.type === 'boulder' || p.type === 'fireball') ? 80 : 15;
+                    handleExplosion(hitX, p.y, p.damage, p.isAlly, p.type, rad);
+                    state.projectiles.splice(i, 1);
+                } else if (p.x > canvas.width + 500 || p.x < -100) {
+                    state.projectiles.splice(i, 1);
+                }
+            }
+
+            // Partículas
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                let p = state.particles[i];
+                p.life -= dt * 1.5;
+                if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+                p.vy += state.gravity * dt * 0.5;
+                p.vx -= state.wind * 0.5 * dt; 
+                p.x += p.vx * dt; p.y += p.vy * dt;
+            }
+        }
+
+        function drawTrajectory(ctx) {
+            const angleRad = state.catapult.angle * (Math.PI / 180);
+            const speed = state.catapult.power * 2;
+            let vx_initial = speed * Math.cos(angleRad);
+            let vy_initial = -speed * Math.sin(angleRad);
+            
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.lineWidth = 2; ctx.setLineDash([10, 15]);
+            
+            let px = state.catapult.x; let py = state.catapult.y - 40;
+            ctx.moveTo(px, py);
+
+            let t = 0; let dtSim = 0.1;
+            while(py < state.groundY + 20 && px < canvas.width && px > 0) {
+                t += dtSim;
+                px = state.catapult.x + vx_initial * t - 0.5 * state.wind * t * t;
+                py = (state.catapult.y - 40) + vy_initial * t + 0.5 * state.gravity * t * t;
+                ctx.lineTo(px, py);
+            }
+            ctx.stroke(); ctx.setLineDash([]);
+            
+            if (px > 0) {
+                ctx.fillStyle = 'rgba(220, 38, 38, 0.5)';
+                ctx.beginPath(); ctx.ellipse(px, state.groundY + 20, 60, 20, 0, 0, Math.PI*2); ctx.fill();
+            }
+        }
+
+        function render() {
+            const conf = LEVEL_DATA[state.levelIdx] || LEVEL_DATA[0];
+            let grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, conf.sky[0]); grad.addColorStop(0.5, conf.sky[1]); grad.addColorStop(1, conf.sky[2]);
+            ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (state.levelIdx !== 2 && state.levelIdx !== 4) { 
+                ctx.fillStyle = 'rgba(253, 224, 71, 0.8)';
+                ctx.beginPath(); ctx.arc(canvas.width - 150, 150, 60, 0, Math.PI*2); ctx.fill();
+            } else if (state.levelIdx === 2) { 
+                ctx.fillStyle = 'rgba(226, 232, 240, 0.9)';
+                ctx.beginPath(); ctx.arc(canvas.width - 150, 150, 50, 0, Math.PI*2); ctx.fill();
+            }
+
+            ctx.fillStyle = (state.levelIdx === 2) ? '#1e293b' : '#d97706';
+            ctx.beginPath(); ctx.moveTo(150, state.groundY - 50);
+            ctx.quadraticCurveTo(canvas.width/2, state.groundY - 100, canvas.width, state.groundY - 20);
+            ctx.lineTo(canvas.width, canvas.height); ctx.lineTo(150, canvas.height); ctx.fill();
+
+            // Dibujar Zonas de Fuego
+            state.fireZones.forEach(fz => {
+                let grad = ctx.createRadialGradient(fz.x, fz.y, 0, fz.x, fz.y, fz.radius);
+                grad.addColorStop(0, 'rgba(234, 88, 12, 0.5)');
+                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath(); ctx.ellipse(fz.x, fz.y, fz.radius, fz.radius/3, 0, 0, Math.PI*2); ctx.fill();
+            });
+
+            ctx.fillStyle = (state.levelIdx === 2) ? '#334155' : '#eab308';
+            ctx.fillRect(150, state.groundY - 10, canvas.width - 150, canvas.height - state.groundY + 10);
+
+            ctx.fillStyle = (state.levelIdx === 2) ? '#444' : '#78716c'; 
+            ctx.fillRect(0, state.groundY - 300, state.wall.width, canvas.height);
+            
+            let hpRatio = state.wall.hp / state.wall.maxHp;
+            ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
+            if (hpRatio < 0.6) {
+                ctx.beginPath(); ctx.moveTo(state.wall.width, state.groundY - 50); ctx.lineTo(state.wall.width - 50, state.groundY - 80); ctx.lineTo(state.wall.width - 40, state.groundY - 150); ctx.stroke();
+            }
+            if (hpRatio < 0.3) {
+                ctx.beginPath(); ctx.moveTo(state.wall.width, state.groundY - 200); ctx.lineTo(state.wall.width - 60, state.groundY - 180); ctx.lineTo(state.wall.width - 80, state.groundY - 250); ctx.stroke();
+            }
+
+            ctx.fillStyle = '#451a03'; ctx.fillRect(state.wall.width - 20, state.groundY - 80, 20, 80);
+            ctx.beginPath(); ctx.arc(state.wall.width - 10, state.groundY - 80, 10, Math.PI, 0); ctx.fill();
+
+            ctx.save();
+            ctx.translate(state.catapult.x, state.catapult.y);
+            ctx.fillStyle = '#5c4033'; ctx.fillRect(-40, -15, 80, 15);
+            ctx.fillStyle = '#292524'; ctx.beginPath(); ctx.arc(-25, -5, 15, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(25, -5, 15, 0, Math.PI*2); ctx.fill();
+            ctx.rotate(-state.catapult.angle * Math.PI / 180);
+            ctx.fillStyle = '#78350f'; ctx.fillRect(0, -5, 80, 10);
+            ctx.beginPath(); ctx.arc(80, 0, 12, 0, Math.PI*2); ctx.fill();
+            if (state.catapult.cooldown <= 0) { ctx.fillStyle = '#a8a29e'; ctx.beginPath(); ctx.arc(80, -5, 10, 0, Math.PI*2); ctx.fill(); }
+            ctx.restore();
+
+            drawTrajectory(ctx);
+
+            state.troops.sort((a, b) => a.y - b.y);
+            for (let t of state.troops) t.draw(ctx);
+
+            for (let p of state.projectiles) {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rotation);
+                
+                if (p.type === 'boulder') {
+                    ctx.fillStyle = '#57534e'; ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#292524'; ctx.beginPath(); ctx.arc(-4, -4, 4, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(5, 2, 3, 0, Math.PI*2); ctx.fill();
+                } else if (p.type === 'fireball') {
+                    ctx.fillStyle = '#ea580c'; ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(0, 0, p.radius - 5, 0, Math.PI * 2); ctx.fill();
+                } else if (p.type === 'arrow') {
+                    ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.stroke();
+                    ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(5, -3); ctx.lineTo(5, 3); ctx.fill(); 
+                }
+                ctx.restore();
+            }
+
+            for (let p of state.particles) {
+                ctx.fillStyle = p.color; ctx.globalAlpha = p.life;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        function gameLoop(timestamp) {
+            if (state.gameStatus !== 'playing') return;
+            let dt = (timestamp - state.lastTime) / 1000;
+            if (dt > 0.1) dt = 0.1; 
+            state.lastTime = timestamp;
+
+            updatePhysics(dt);
+            if (state.gameStatus === 'playing') render(); 
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
